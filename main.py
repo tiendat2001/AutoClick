@@ -11,6 +11,7 @@ from tkinter import ttk
 BUTTONS = {"Trái": (2, 4), "Phải": (8, 16), "Giữa": (32, 64)}
 KEYS = tuple(f"F{i}" for i in range(1, 13))
 UNITS = (3600000, 60000, 1000, 1)
+RUNNING_BG = "#15803d"
 
 
 def interval_ms(parts):
@@ -29,6 +30,7 @@ class AutoClick:
         self.api.GetAncestor.argtypes = (ctypes.c_void_p, ctypes.c_uint)
         self.api.GetAncestor.restype = ctypes.c_void_p
         self.running = False
+        self.active_row = None
         self.picking = False
         self.api.MonitorFromPoint.argtypes = (POINT, ctypes.c_uint)
         self.api.MonitorFromPoint.restype = ctypes.c_void_p
@@ -92,7 +94,9 @@ class AutoClick:
         self.stop_btn = ttk.Button(body, text="Dừng", command=self.stop, state="disabled")
         self.stop_btn.grid(row=3, column=1, sticky="ew")
         self.status = tk.StringVar(value="Sẵn sàng")
-        ttk.Label(body, textvariable=self.status).grid(row=4, column=0, columnspan=2, sticky="w", pady=(10, 0))
+        ttk.Style(root).configure("Running.TLabel", background=RUNNING_BG, foreground="white")
+        self.status_label = ttk.Label(body, textvariable=self.status, padding=(8, 4))
+        self.status_label.grid(row=4, column=0, columnspan=2, sticky="ew", pady=(10, 0))
         self.poll_keys()
 
     def pick(self):
@@ -199,7 +203,8 @@ class AutoClick:
             if not self.api.MonitorFromPoint(POINT(x, y), 0):
                 self.status.set(f"Điểm ({x}, {y}) nằm ngoài màn hình.")
                 return
-        self.targets = cycle(targets)
+        self.targets = cycle(enumerate(targets))
+        self.point_list.selection_clear(0, tk.END)
         self.running = True
         self.flags = BUTTONS[self.button.get()]
         self.count = 2 if self.mode.get() == "Nhấp đúp" else 1
@@ -208,6 +213,7 @@ class AutoClick:
         self.start_btn.configure(state="disabled")
         self.stop_btn.configure(state="normal")
         self.status.set(f"Đang chạy · Nhấn Ctrl + {self.stop_key.get()} để dừng")
+        self.status_label.configure(style="Running.TLabel")
         self.schedule()
 
     def schedule(self):
@@ -219,7 +225,7 @@ class AutoClick:
         if remaining > 0:
             self.click_timer = self.root.after(min(remaining, 60000), self.wait_click)
             return
-        target = next(self.targets)
+        row, target = next(self.targets)
         if not self.api.SetCursorPos(*target):
             self.stop()
             self.status.set("Đã dừng vì không thể di chuyển con trỏ.")
@@ -227,7 +233,18 @@ class AutoClick:
         for _ in range(self.count):
             for flag in self.flags:
                 self.api.mouse_event(flag, 0, 0, 0, 0)
+        self.highlight_row(row)
         self.schedule()
+
+    def highlight_row(self, row):
+        if self.active_row == row:
+            return
+        if self.active_row is not None:
+            self.point_list.itemconfigure(self.active_row, background="", foreground="")
+        self.active_row = row
+        if row is not None:
+            self.point_list.itemconfigure(row, background=RUNNING_BG, foreground="white")
+            self.point_list.see(row)
 
     def stop(self):
         self.running = False
@@ -239,6 +256,8 @@ class AutoClick:
         self.start_btn.configure(state="normal")
         self.stop_btn.configure(state="disabled")
         self.status.set("Đã dừng")
+        self.status_label.configure(style="TLabel")
+        self.highlight_row(None)
 
 
 if __name__ == "__main__":
