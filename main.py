@@ -66,8 +66,8 @@ class AutoClick:
             return var
 
         keys = panel(" Phím tắt ", 0)
-        self.start_key = choice(keys, 0, "Bắt đầu  Ctrl +", KEYS, "F2")
-        self.stop_key = choice(keys, 1, "Dừng  Ctrl +", KEYS, "F3")
+        self.start_key = choice(keys, 0, "Bắt đầu", KEYS, "F2")
+        self.stop_key = choice(keys, 1, "Dừng", KEYS, "F3")
         mouse = panel(" Thao tác chuột ", 1)
         self.button = choice(mouse, 0, "Nút chuột", tuple(BUTTONS), "Trái")
         self.mode = choice(mouse, 1, "Kiểu nhấp", ("Nhấp đơn", "Nhấp đúp"), "Nhấp đơn")
@@ -168,8 +168,7 @@ class AutoClick:
         def held(code):
             return self.api.GetAsyncKeyState(code) < 0
 
-        ctrl = held(0x11)
-        current = tuple(ctrl and held(0x70 + KEYS.index(key.get())) for key in (self.start_key, self.stop_key))
+        current = tuple(held(0x70 + KEYS.index(key.get())) for key in (self.start_key, self.stop_key))
         if self.picking:
             f8 = held(0x77)
             if held(0x1B):
@@ -212,7 +211,7 @@ class AutoClick:
             widget.configure(state="disabled")
         self.start_btn.configure(state="disabled")
         self.stop_btn.configure(state="normal")
-        self.status.set(f"Đang chạy · Nhấn Ctrl + {self.stop_key.get()} để dừng")
+        self.status.set(f"Đang chạy · Nhấn {self.stop_key.get()} để dừng")
         self.status_label.configure(style="Running.TLabel")
         self.schedule()
 
